@@ -1,0 +1,1 @@
+{"description":"실장님 — Muse 웹을 여는 비공식 윈도우 트레이 클라이언트","devDependencies":{"@tauri-apps/cli":"^2"},"name":"muse-tray","private":true,"scripts":{"build":"tauri build","dev":"tauri dev","tauri":"tauri"},"version":"0.1.0"}
