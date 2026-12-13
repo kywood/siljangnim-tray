@@ -18,9 +18,15 @@
       "icons/icon.ico"
     ],
     "targets": [
-      "nsis"
+      "nsis",
+      "msi"
     ],
+    "shortDescription": "Unofficial Windows tray client for Muse web",
+    "longDescription": "Siljangnim is an unofficial Windows tray client that opens Muse web from the system tray, with Windows notifications and a tray badge for new activity.",
     "windows": {
+      "wix": {
+        "language": "en-US"
+      },
       "nsis": {
         "installMode": "currentUser",
         "languages": [
@@ -36,7 +42,7 @@
     "copyright": "Copyright (c) 2026 kywood"
   },
   "identifier": "com.kywood.muse-tray",
-  "productName": "실장님",
+  "productName": "Siljangnim",
   "version": "0.1.0",
   "mainBinaryName": "muse-tray"
 }
