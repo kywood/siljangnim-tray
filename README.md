@@ -1,17 +1,30 @@
-# 실장님 (muse-tray)
+# 실장님 (Siljangnim)
 
 Muse 웹(https://muse.ai)을 윈도우 트레이에서 바로 여는 작은 비공식 클라이언트입니다.
+A small unofficial Windows tray client that opens the Muse web app from your system tray.
 
-> ⚠️ **비공식 앱입니다.** 이 앱은 Meta/Muse의 공식 앱이 아니며, Meta와 제휴·후원·승인 관계가 없습니다. Muse 웹 페이지를 윈도우 창에 띄워 주는 껍데기일 뿐이고, 로그인·대화·데이터는 전부 Muse 웹에서 처리됩니다.
+> ⚠️ **비공식 앱입니다.** 이 앱은 Meta/Muse의 공식 앱이 아니며, Meta와 제휴·후원·승인 관계가 없습니다.
+> Muse 웹 페이지를 윈도우 창에 띄워 주는 껍데기일 뿐이고, 로그인·대화·데이터는 전부 Muse 웹에서 처리됩니다.
+>
+> **Unofficial app.** Siljangnim is not an official Meta/Muse app and is not affiliated with,
+> sponsored by, or endorsed by Meta. It only displays the Muse web page in a Windows window;
+> sign-in, conversations, and data are handled entirely by the Muse web app.
 
-## 기능
+## 기능 / Features
 
 - 트레이 아이콘 상주 — 왼쪽 클릭으로 Muse 창 열기/숨기기 토글
 - 우클릭 메뉴: 열기 / 종료
 - 창 닫기(X)를 눌러도 종료되지 않고 트레이로 숨음
 - 새 알림 추정 시 윈도우 알림 팝업 + 트레이 아이콘 배지(빨간 점)·툴팁에 개수 표시
+- 한 번 로그인하면 로그인 상태가 앱 안에 저장되어 다음부터 바로 열림
 
-## 알림 감지의 한계
+- Lives in the system tray — left-click toggles the Muse window
+- Right-click menu: Open / Quit
+- Closing the window hides it to the tray instead of quitting
+- Windows toast notification + tray badge when new messages are detected (estimated, see below)
+- Sign in once; the session is kept inside the app
+
+## 알림 감지의 한계 / Notification limitations
 
 Muse 웹은 임베디드 웹뷰에 읽지 않은 메시지 수를 알려 주는 공개 API가 없습니다.
 그래서 이 앱은 페이지 안에 감시 스크립트를 넣어 **추정**합니다.
@@ -22,48 +35,72 @@ Muse 웹은 임베디드 웹뷰에 읽지 않은 메시지 수를 알려 주는 
 따라서 알림이 늦거나, 놓치거나, 잘못 셀 수 있습니다. Muse 웹 구조가 바뀌면 감지가 깨질 수 있습니다.
 정확한 알림이 필요하면 Muse 앱/웹의 공식 알림을 함께 켜 두세요.
 
-## 설치
+There is no public API for unread counts, so the app estimates them by watching the page.
+Alerts can be late, missed, or miscounted, and may break if the Muse web UI changes.
 
-### Microsoft Store (준비 중)
+## 설치 / Install
 
-스토어 등록이 끝나면 여기서 받으실 수 있습니다. 제출 절차는 [docs/STORE.md](docs/STORE.md) 참고.
+### GitHub Releases (준비 중 / coming soon)
 
-### GitHub Releases에서 설치 파일 받기
+릴리스가 올라오면 [Releases](https://github.com/kywood/siljangnim-tray/releases)에서
+설치 파일(`.exe`, NSIS)을 받을 수 있습니다.
 
-1. Releases에서 `.exe`(NSIS) 또는 `.msi`를 받습니다.
-2. 실행하면 SmartScreen 경고가 뜰 수 있습니다 (코드 서명이 없어서 그렇습니다).
-   **추가 정보 → 실행**을 누르면 설치됩니다.
+### GitHub Actions 아티팩트 / Actions artifacts
+
+지금은 [Actions](https://github.com/kywood/siljangnim-tray/actions)의 최신
+"Build Windows app" 실행에서 `muse-tray-windows-installers` 아티팩트를 받아 설치할 수 있습니다.
+(아티팩트 다운로드는 GitHub 로그인이 필요하고, 일정 기간 뒤 만료됩니다.)
+
+1. 압축을 풀고 설치 파일(`.exe`)을 실행합니다.
+2. SmartScreen 경고가 뜨면 **추가 정보 → 실행**을 누릅니다. (코드 서명이 없어서 그렇습니다.)
 3. 설치 후 트레이 아이콘을 클릭하면 Muse 로그인 화면이 열립니다.
+   아이콘이 안 보이면 작업표시줄 오른쪽 `^` 화살표를 눌러 보세요.
 
-## 개발 / 빌드
+### Microsoft Store (준비 중 / coming soon)
 
-필요: Rust(stable), Node 20, 윈도우에서는 WebView2 런타임(대부분 기본 설치됨).
+스토어 등록을 준비 중입니다. 제출 절차는 [docs/STORE.md](docs/STORE.md) 참고.
+
+## 직접 빌드 / Build from source
+
+필요: Rust(stable), Node 20, Python 3(아이콘 생성용), 윈도우에서는 WebView2 런타임(대부분 기본 설치됨).
+Requires Rust (stable), Node 20, Python 3 (icon generation), and the WebView2 runtime on Windows.
 
 ```bash
+git clone https://github.com/kywood/siljangnim-tray.git
+cd siljangnim-tray
+python scripts/generate-icons.py   # 아이콘 생성 (저장소에는 텍스트 파일만 둠)
 npm install
-npm run dev     # 개발 실행
-npm run build   # NSIS/MSI 설치 파일 빌드 (윈도우에서 실행)
+npm run dev     # 개발 실행 / run in dev mode
+npm run build   # NSIS 설치 파일 빌드 (윈도우에서 실행) / build the NSIS installer (on Windows)
 ```
 
-윈도우 exe는 GitHub Actions(`.github/workflows/release.yml`)가 `windows-latest`에서 빌드합니다.
+윈도우 설치 파일은 GitHub Actions(`.github/workflows/release.yml`)가 `windows-latest`에서 빌드합니다.
 `v*` 태그를 푸시하면 릴리스 초안이 생성되고, 수동 실행(workflow_dispatch) 시 설치 파일과
 스토어 제출용 MSIX가 아티팩트로 올라갑니다.
 
-## 개인정보
+CI builds the Windows installer on `windows-latest`. Pushing a `v*` tag creates a draft
+release; manual runs upload the installer and the Store MSIX package as artifacts.
+
+## 기술 / Tech
+
+- [Tauri 2](https://tauri.app) (Rust + WebView2)
+- 트레이 상주, 알림 감시 스크립트 주입, 윈도우 토스트 알림
+
+## 개인정보 / Privacy
 
 이 앱은 자체 서버가 없고, 사용자 데이터를 수집·전송하지 않습니다.
-자세한 내용은 [PRIVACY.md](PRIVACY.md) 참고. (스토어 제출 시 이 문서의 공개 URL이 필요합니다.)
+자세한 내용은 [PRIVACY.md](PRIVACY.md) 참고.
 
-## English
+The app has no server of its own and does not collect or transmit user data.
+See [PRIVACY.md](PRIVACY.md).
 
-**Kim-siljang Tray** is an unofficial Windows tray client that opens the Muse
-web app (https://muse.ai) in a popup window. It is **not** an official
-Meta/Muse app and is not affiliated with or endorsed by Meta. Left-click the
-tray icon to toggle the window; right-click for Open/Quit. Closing the window
-hides it to the tray. New-message alerts are estimated by watching the page
-for badge-like elements, so they can be late or missed. See the Korean
-sections above for install and build instructions.
+## 기여 / Contributing
 
-## 라이선스
+이슈와 풀 리퀘스트를 환영합니다. 알림 감지가 깨졌거나 기능 제안이 있으면
+[Issues](https://github.com/kywood/siljangnim-tray/issues)에 남겨 주세요.
+
+Issues and pull requests are welcome.
+
+## 라이선스 / License
 
 MIT — [LICENSE](LICENSE)
