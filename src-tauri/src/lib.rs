@@ -262,6 +262,13 @@ fn chat_window_builder<'a>(
         .inner_size(420.0, 720.0)
         .min_inner_size(360.0, 520.0)
         .visible(visible)
+        // Tauri's native drag-drop handler (on by default) intercepts OS
+        // file drags on Windows before the page sees them, so HTML5
+        // drag-and-drop uploads in Muse web (avatar image, chat
+        // attachments) silently did nothing. Disabling it lets the page
+        // receive dropped files like a normal browser. File-picker clicks
+        // (`<input type="file">`) are WebView2-native and need no config.
+        .disable_drag_drop_handler()
         .initialization_script(WATCH_SCRIPT)
         .on_document_title_changed(|window, title| handle_title_changed(&window, title))
         .on_navigation(move |url| handle_navigation(&nav_app, url))
