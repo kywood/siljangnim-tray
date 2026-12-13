@@ -15,6 +15,7 @@ A small unofficial Windows tray client that opens the Muse web app from your sys
 - 트레이 아이콘 상주 — 왼쪽 클릭으로 Muse 창 열기/숨기기 토글
 - 우클릭 메뉴: 열기 / 새 창 열기 / 종료
 - 창 안에서 Ctrl+Shift+N을 눌러도 새 채팅 창이 열림 (창마다 따로 닫힘)
+- 외부 링크를 클릭하면 기본 브라우저로 열림 (Muse 내부 이동과 로그인은 창 안에서 유지)
 - 메인 창 닫기(X)를 눌러도 종료되지 않고 트레이로 숨음
 - 새 알림 추정 시 윈도우 알림 팝업 + 트레이 아이콘 배지(빨간 점)·툴팁에 개수 표시
 - 한 번 로그인하면 로그인 상태가 앱 안에 저장되어 다음부터 바로 열림
@@ -22,6 +23,7 @@ A small unofficial Windows tray client that opens the Muse web app from your sys
 - Lives in the system tray — left-click toggles the Muse window
 - Right-click menu: Open / New window / Quit
 - Ctrl+Shift+N inside a window also opens a new chat window (each closes independently)
+- External links open in your default browser (Muse pages and sign-in stay in the window)
 - Closing the main window hides it to the tray instead of quitting
 - Windows toast notification + tray badge when new messages are detected (estimated, see below)
 - Sign in once; the session is kept inside the app

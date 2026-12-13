@@ -9,6 +9,7 @@ use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_opener::OpenerExt;
 
 const MUSE_URL: &str = "https://muse.ai";
 const TRAY_ID: &str = "main-tray";
@@ -171,6 +172,102 @@ fn parse_unread(title: &str) -> Option<u32> {
     rest[..end].trim().parse::<u32>().ok()
 }
 
+/// True for muse.ai and its subdomains: these stay inside the app.
+fn is_muse_url(url: &tauri::Url) -> bool {
+    matches!(url.host_str(), Some(host) if host == "muse.ai" || host.ends_with(".muse.ai"))
+}
+
+/// Sign-in providers Muse web redirects or pops up to. These must stay
+/// inside the webview, or the session cookie would land in the default
+/// browser instead of the app and sign-in would never stick.
+fn is_auth_url(url: &tauri::Url) -> bool {
+    matches!(
+        url.host_str(),
+        Some("accounts.google.com" | "appleid.apple.com" | "login.microsoftonline.com")
+    ) || matches!(url.host_str(), Some(host)
+        if host == "meta.com"
+            || host.ends_with(".meta.com")
+            || host == "facebook.com"
+            || host.ends_with(".facebook.com")
+            || host == "instagram.com"
+            || host.ends_with(".instagram.com"))
+}
+
+fn open_external(app: &AppHandle, url: &tauri::Url) {
+    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+}
+
+/// Navigation policy for every chat window: Muse and sign-in pages load
+/// in-window; any other web/mail/phone link is handed to the OS default
+/// browser/app and the in-window navigation is cancelled, so an external
+/// link never replaces the Muse page.
+fn handle_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "http" | "https" => {
+            if is_muse_url(url) || is_auth_url(url) {
+                true
+            } else {
+                open_external(app, url);
+                false
+            }
+        }
+        "mailto" | "tel" => {
+            open_external(app, url);
+            false
+        }
+        // Internal webview schemes the page itself relies on.
+        "about" | "data" | "blob" | "tauri" => true,
+        // Block arbitrary protocol handlers a page might try to trigger.
+        _ => false,
+    }
+}
+
+/// New-window policy (`target="_blank"` links and `window.open`).
+/// Without a registered handler these requests were silently dropped,
+/// so link cards in Muse web did nothing when clicked. External links
+/// now open in the default browser; Muse links open as another app
+/// chat window; sign-in popups get a real popup sharing the session.
+fn handle_new_window(
+    app: &AppHandle,
+    url: tauri::Url,
+) -> tauri::webview::NewWindowResponse<tauri::Wry> {
+    if is_muse_url(&url) {
+        open_chat_window(app, url);
+        tauri::webview::NewWindowResponse::Deny
+    } else if is_auth_url(&url) || matches!(url.scheme(), "about" | "data" | "blob") {
+        // OAuth popups (and the about:blank-then-navigate pattern they
+        // use) need a real popup window sharing this webview's session.
+        tauri::webview::NewWindowResponse::Allow
+    } else {
+        if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
+            open_external(app, &url);
+        }
+        tauri::webview::NewWindowResponse::Deny
+    }
+}
+
+/// Builder shared by the main window and extra chat windows, so link
+/// handling, the watch script, and title handling stay identical.
+fn chat_window_builder<'a>(
+    app: &'a AppHandle,
+    label: &str,
+    title: String,
+    url: tauri::Url,
+    visible: bool,
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let nav_app = app.clone();
+    let new_window_app = app.clone();
+    WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+        .title(title)
+        .inner_size(420.0, 720.0)
+        .min_inner_size(360.0, 520.0)
+        .visible(visible)
+        .initialization_script(WATCH_SCRIPT)
+        .on_document_title_changed(|window, title| handle_title_changed(&window, title))
+        .on_navigation(move |url| handle_navigation(&nav_app, url))
+        .on_new_window(move |url, _features| handle_new_window(&new_window_app, url))
+}
+
 /// Shared title-change handler for the main window and every extra window.
 /// Records this window's unread estimate, then shows the maximum across all
 /// windows on the tray badge so windows never fight over the count.
@@ -212,20 +309,15 @@ fn handle_title_changed(window: &tauri::WebviewWindow, title: String) {
 /// Muse web with the same watch script as the main window, and closes
 /// independently (unlike the main window, it does not hide to the tray).
 fn open_new_window(app: &AppHandle) {
+    if let Ok(url) = MUSE_URL.parse() {
+        open_chat_window(app, url);
+    }
+}
+
+fn open_chat_window(app: &AppHandle, url: tauri::Url) {
     let id = NEXT_WINDOW_ID.fetch_add(1, Ordering::SeqCst);
     let label = format!("chat-{id}");
-    let url: tauri::Url = match MUSE_URL.parse() {
-        Ok(url) => url,
-        Err(_) => return,
-    };
-    let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
-        .title(format!("실장님 {id}"))
-        .inner_size(420.0, 720.0)
-        .min_inner_size(360.0, 520.0)
-        .visible(true)
-        .initialization_script(WATCH_SCRIPT)
-        .on_document_title_changed(|window, title| handle_title_changed(&window, title))
-        .build();
+    let window = chat_window_builder(app, &label, format!("실장님 {id}"), url, true).build();
     if let Ok(window) = window {
         EXTRA_WINDOWS.fetch_add(1, Ordering::SeqCst);
         let _ = window.set_focus();
@@ -254,21 +346,15 @@ fn open_new_window(app: &AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
 
             // --- Main popup window (hidden until tray click) ---
             let url: tauri::Url = MUSE_URL.parse().expect("valid Muse URL");
-            let window = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::External(url))
-                .title("실장님")
-                .inner_size(420.0, 720.0)
-                .min_inner_size(360.0, 520.0)
-                .visible(false)
-                .initialization_script(WATCH_SCRIPT)
-                .on_document_title_changed(|window, title| {
-                    handle_title_changed(&window, title)
-                })
-                .build()?;
+            let window =
+                chat_window_builder(&handle, WINDOW_LABEL, "실장님".to_string(), url, false)
+                    .build()?;
 
             // Close button hides to tray instead of quitting.
             let window_clone = window.clone();
@@ -310,7 +396,6 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            let _ = handle;
             Ok(())
         })
         .run(tauri::generate_context!())
