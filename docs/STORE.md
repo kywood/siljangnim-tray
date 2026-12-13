@@ -17,7 +17,8 @@
 
 - [ ] 이름 예약 후 **제품 ID** 화면에서 값 3개 복사:
       `Package/Identity/Name`, `Package/Identity/Publisher`, `PublisherDisplayName`
-- [ ] `store/AppxManifest.xml`의 자리표시자 3곳을 그 값으로 교체
+- [ ] `store/AppxManifest.xml`의 임시 값 3곳(`kywood.muse-tray` / `CN=kywood` / `kywood`)을 그 값으로 교체
+      - 임시 값은 2026-12-13에 MSIX 패키징 통과용으로 넣은 것. 이 상태로 제출하면 반려됨
 - [ ] GitHub Actions 실행(workflow_dispatch 또는 `v*` 태그) → 아티팩트 `muse-tray-msix` 다운로드
       - MSIX는 서명 없이 제출한다. 스토어가 심사 후 재서명해서 배포함
       - 로컬 테스트 설치를 하려면 자체 서명 인증서가 따로 필요함 (제출용과 별개)

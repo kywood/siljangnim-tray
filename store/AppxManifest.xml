@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Microsoft Store 제출용 매니페스트.
-  제출 전에 아래 세 값을 Partner Center > 앱 관리 > 제품 ID에서
-  예약한 값으로 반드시 교체하라 (docs/STORE.md 참고):
+  아래 세 값은 MSIX 패키징이 통과하도록 넣은 임시 값이다
+  (2026-12-13, 자리표시자의 밑줄 때문에 makeappx 검증에서 거부되는 문제 수정).
+  제출 전에 Partner Center > 앱 관리 > 제품 ID에서 예약한 실제 값으로
+  반드시 교체하라 (docs/STORE.md 참고):
     Identity/@Name, Identity/@Publisher, Properties/PublisherDisplayName
-  지금 값은 자리표시자라 이 상태로 제출하면 반려된다.
+  임시 값 상태로 제출하면 반려된다.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -13,14 +15,14 @@
   IgnorableNamespaces="uap rescap">
 
   <Identity
-    Name="REPLACE_WITH_PARTNER_CENTER_IDENTITY_NAME"
-    Publisher="CN=REPLACE_WITH_PARTNER_CENTER_PUBLISHER_ID"
+    Name="kywood.muse-tray"
+    Publisher="CN=kywood"
     Version="0.1.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>실장님</DisplayName>
-    <PublisherDisplayName>REPLACE_WITH_PUBLISHER_DISPLAY_NAME</PublisherDisplayName>
+    <PublisherDisplayName>kywood</PublisherDisplayName>
     <Logo>assets\StoreLogo.png</Logo>
   </Properties>
 
