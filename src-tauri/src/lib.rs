@@ -15,7 +15,7 @@ mod logic;
 
 use logic::{
     badge_total, is_new_window_signal, navigation_decision, new_window_decision, parse_unread,
-    should_notify, tray_tooltip, window_label, window_title, NavigationDecision,
+    should_notify, tray_tooltip, version_label, window_label, window_title, NavigationDecision,
     NewWindowDecision,
 };
 
@@ -122,6 +122,46 @@ const WATCH_SCRIPT: &str = r#"
   poll();
 })();
 "#;
+
+/// Small version label pinned to the window's bottom-left corner, so the
+/// installed version is visible at a glance. Injected as a translucent,
+/// click-through overlay on muse.ai pages only (sign-in pages stay
+/// clean); `ensure` re-adds it if the SPA re-renders the body.
+/// The version comes from Cargo.toml, so it can never drift from the
+/// actual build. Label formatting: `logic.rs`.
+fn version_script() -> String {
+    const TEMPLATE: &str = r#"
+(function () {
+  if (window.__siljangnimVersion) return;
+  window.__siljangnimVersion = true;
+  var host = location.hostname.toLowerCase();
+  if (host !== "muse.ai" && !host.endsWith(".muse.ai")) return;
+  function ensure() {
+    if (!document.body) return;
+    if (document.getElementById("siljangnim-version")) return;
+    var el = document.createElement("div");
+    el.id = "siljangnim-version";
+    el.textContent = "__VERSION_LABEL__";
+    el.setAttribute("aria-hidden", "true");
+    el.style.cssText =
+      "position:fixed;left:8px;bottom:6px;z-index:2147483647;" +
+      "pointer-events:none;font:10px/1.4 system-ui,sans-serif;" +
+      "color:#888;opacity:.55;user-select:none;";
+    document.body.appendChild(el);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ensure);
+  } else {
+    ensure();
+  }
+  setInterval(ensure, 3000);
+})();
+"#;
+    TEMPLATE.replace(
+        "__VERSION_LABEL__",
+        &version_label(env!("CARGO_PKG_VERSION")),
+    )
+}
 
 fn tray_icon(unread: u32) -> Image<'static> {
     if unread > 0 {
@@ -233,7 +273,7 @@ fn chat_window_builder<'a>(
         // receive dropped files like a normal browser. File-picker clicks
         // (`<input type="file">`) are WebView2-native and need no config.
         .disable_drag_drop_handler()
-        .initialization_script(WATCH_SCRIPT)
+        .initialization_script(format!("{WATCH_SCRIPT}\n{}", version_script()))
         .on_document_title_changed(|window, title| handle_title_changed(&window, title))
         .on_navigation(move |url| handle_navigation(&nav_app, url))
         .on_new_window(move |url, _features| handle_new_window(&new_window_app, url))

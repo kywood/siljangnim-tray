@@ -1,5 +1,15 @@
 # 변경 내역 / Changelog
 
+## v0.1.2 (2026-12-13)
+
+- 창 왼쪽 하단에 작은 버전 표시 추가 (예: `v0.1.2`).
+  반투명하고 클릭을 막지 않으며, Muse 페이지에만 표시됨.
+  버전은 빌드 정보에서 가져와 실제 설치 버전과 항상 일치
+- Version label added to the window's bottom-left corner
+  (e.g. `v0.1.2`): translucent, click-through, Muse pages only.
+  Taken from the build metadata, so it always matches the
+  installed version.
+
 ## v0.1.1 (2026-12-13)
 
 v0.1.0 이후 수정·기능을 모은 릴리스입니다.

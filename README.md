@@ -115,7 +115,7 @@ Issues and pull requests are welcome.
 
 ## 변경 내역 / Changelog
 
-[CHANGELOG.md](CHANGELOG.md) 참고. 최신 버전은 v0.1.1입니다.
+[CHANGELOG.md](CHANGELOG.md) 참고. 최신 버전은 v0.1.2입니다.
 
 ## 라이선스 / License
 

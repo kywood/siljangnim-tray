@@ -125,6 +125,11 @@ pub fn window_title(id: u32) -> String {
     format!("실장님 {id}")
 }
 
+/// Version label shown in the window's bottom-left corner (`v0.1.2`).
+pub fn version_label(version: &str) -> String {
+    format!("v{version}")
+}
+
 /// Tray tooltip for a given unread count.
 pub fn tray_tooltip(unread: u32) -> String {
     if unread > 0 {
@@ -313,6 +318,12 @@ mod tests {
         assert_eq!(window_label(12), "chat-12");
         assert_eq!(window_title(1), "실장님 1");
         assert_eq!(window_title(2), "실장님 2");
+    }
+
+    #[test]
+    fn version_label_prefixes_v() {
+        assert_eq!(version_label("0.1.2"), "v0.1.2");
+        assert_eq!(version_label("1.0.0"), "v1.0.0");
     }
 
     #[test]
