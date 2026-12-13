@@ -1,6 +1,6 @@
 [package]
 name = "muse-tray"
-version = "0.1.0"
+version = "0.1.1"
 description = "실장님 — Muse 웹을 여는 비공식 윈도우 트레이 클라이언트"
 authors = ["kywood"]
 edition = "2021"

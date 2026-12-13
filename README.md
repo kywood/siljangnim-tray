@@ -76,9 +76,15 @@ git clone https://github.com/kywood/siljangnim-tray.git
 cd siljangnim-tray
 python scripts/generate-icons.py   # 아이콘 생성 (저장소에는 텍스트 파일만 둠)
 npm install
+npm test        # 핵심 로직 단위 테스트 / unit tests for the core logic
 npm run dev     # 개발 실행 / run in dev mode
 npm run build   # NSIS 설치 파일 빌드 (윈도우에서 실행) / build the NSIS installer (on Windows)
 ```
+
+핵심 로직(알림 배지 계산, 링크 도메인 판별, 새 창 라벨 등)은
+`src-tauri/src/logic.rs`에 순수 함수로 분리되어 있고 단위 테스트가 붙어 있습니다.
+The core logic (badge counting, link-domain decisions, window labels) lives in
+pure functions in `src-tauri/src/logic.rs` with unit tests.
 
 윈도우 설치 파일은 GitHub Actions(`.github/workflows/release.yml`)가 `windows-latest`에서 빌드합니다.
 `v*` 태그를 푸시하면 릴리스 초안이 생성되고, 수동 실행(workflow_dispatch) 시 설치 파일과
@@ -106,6 +112,10 @@ See [PRIVACY.md](PRIVACY.md).
 [Issues](https://github.com/kywood/siljangnim-tray/issues)에 남겨 주세요.
 
 Issues and pull requests are welcome.
+
+## 변경 내역 / Changelog
+
+[CHANGELOG.md](CHANGELOG.md) 참고. 최신 버전은 v0.1.1입니다.
 
 ## 라이선스 / License
 

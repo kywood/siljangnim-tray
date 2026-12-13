@@ -11,6 +11,14 @@ use tauri::{
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
+mod logic;
+
+use logic::{
+    badge_total, is_new_window_signal, navigation_decision, new_window_decision, parse_unread,
+    should_notify, tray_tooltip, window_label, window_title, NavigationDecision,
+    NewWindowDecision,
+};
+
 const MUSE_URL: &str = "https://muse.ai";
 const TRAY_ID: &str = "main-tray";
 const WINDOW_LABEL: &str = "main";
@@ -128,12 +136,7 @@ fn tray_icon(unread: u32) -> Image<'static> {
 fn update_tray(app: &AppHandle, unread: u32) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_icon(Some(tray_icon(unread)));
-        let tooltip = if unread > 0 {
-            format!("실장님 — 새 알림 {unread}개")
-        } else {
-            "실장님".to_string()
-        };
-        let _ = tray.set_tooltip(Some(tooltip));
+        let _ = tray.set_tooltip(Some(tray_tooltip(unread)));
     }
 }
 
@@ -164,35 +167,6 @@ fn show_window(app: &AppHandle) {
     }
 }
 
-/// Parse a leading `(n)` unread marker the watch script puts in the title.
-fn parse_unread(title: &str) -> Option<u32> {
-    let title = title.trim_start();
-    let rest = title.strip_prefix('(')?;
-    let end = rest.find(')')?;
-    rest[..end].trim().parse::<u32>().ok()
-}
-
-/// True for muse.ai and its subdomains: these stay inside the app.
-fn is_muse_url(url: &tauri::Url) -> bool {
-    matches!(url.host_str(), Some(host) if host == "muse.ai" || host.ends_with(".muse.ai"))
-}
-
-/// Sign-in providers Muse web redirects or pops up to. These must stay
-/// inside the webview, or the session cookie would land in the default
-/// browser instead of the app and sign-in would never stick.
-fn is_auth_url(url: &tauri::Url) -> bool {
-    matches!(
-        url.host_str(),
-        Some("accounts.google.com" | "appleid.apple.com" | "login.microsoftonline.com")
-    ) || matches!(url.host_str(), Some(host)
-        if host == "meta.com"
-            || host.ends_with(".meta.com")
-            || host == "facebook.com"
-            || host.ends_with(".facebook.com")
-            || host == "instagram.com"
-            || host.ends_with(".instagram.com"))
-}
-
 fn open_external(app: &AppHandle, url: &tauri::Url) {
     let _ = app.opener().open_url(url.as_str(), None::<&str>);
 }
@@ -200,25 +174,15 @@ fn open_external(app: &AppHandle, url: &tauri::Url) {
 /// Navigation policy for every chat window: Muse and sign-in pages load
 /// in-window; any other web/mail/phone link is handed to the OS default
 /// browser/app and the in-window navigation is cancelled, so an external
-/// link never replaces the Muse page.
+/// link never replaces the Muse page. Decision logic: `logic.rs`.
 fn handle_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
-    match url.scheme() {
-        "http" | "https" => {
-            if is_muse_url(url) || is_auth_url(url) {
-                true
-            } else {
-                open_external(app, url);
-                false
-            }
-        }
-        "mailto" | "tel" => {
+    match navigation_decision(url.scheme(), url.host_str()) {
+        NavigationDecision::AllowInWindow => true,
+        NavigationDecision::OpenExternal => {
             open_external(app, url);
             false
         }
-        // Internal webview schemes the page itself relies on.
-        "about" | "data" | "blob" | "tauri" => true,
-        // Block arbitrary protocol handlers a page might try to trigger.
-        _ => false,
+        NavigationDecision::Block => false,
     }
 }
 
@@ -227,22 +191,22 @@ fn handle_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
 /// so link cards in Muse web did nothing when clicked. External links
 /// now open in the default browser; Muse links open as another app
 /// chat window; sign-in popups get a real popup sharing the session.
+/// Decision logic: `logic.rs`.
 fn handle_new_window(
     app: &AppHandle,
     url: tauri::Url,
 ) -> tauri::webview::NewWindowResponse<tauri::Wry> {
-    if is_muse_url(&url) {
-        open_chat_window(app, url);
-        tauri::webview::NewWindowResponse::Deny
-    } else if is_auth_url(&url) || matches!(url.scheme(), "about" | "data" | "blob") {
-        // OAuth popups (and the about:blank-then-navigate pattern they
-        // use) need a real popup window sharing this webview's session.
-        tauri::webview::NewWindowResponse::Allow
-    } else {
-        if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
-            open_external(app, &url);
+    match new_window_decision(url.scheme(), url.host_str()) {
+        NewWindowDecision::OpenChatWindow => {
+            open_chat_window(app, url);
+            tauri::webview::NewWindowResponse::Deny
         }
-        tauri::webview::NewWindowResponse::Deny
+        NewWindowDecision::AllowPopup => tauri::webview::NewWindowResponse::Allow,
+        NewWindowDecision::OpenExternal => {
+            open_external(app, &url);
+            tauri::webview::NewWindowResponse::Deny
+        }
+        NewWindowDecision::Block => tauri::webview::NewWindowResponse::Deny,
     }
 }
 
@@ -281,7 +245,7 @@ fn chat_window_builder<'a>(
 fn handle_title_changed(window: &tauri::WebviewWindow, title: String) {
     // Magic title set by the watch script on Ctrl+Shift+N: open a new
     // chat window instead of treating it as an unread-count update.
-    if title.trim() == "__SILJANGNIM_NEW_WINDOW__" {
+    if is_new_window_signal(&title) {
         open_new_window(window.app_handle());
         return;
     }
@@ -292,17 +256,19 @@ fn handle_title_changed(window: &tauri::WebviewWindow, title: String) {
             Err(_) => return,
         };
         map.insert(window.label().to_string(), unread);
-        map.values().copied().max().unwrap_or(0)
+        badge_total(map.values())
     };
     let prev = UNREAD.swap(total, Ordering::SeqCst);
     let app = window.app_handle();
     update_tray(app, total);
     // Notify only on an increase while no window is on screen: the main
     // popup is hidden and no extra chat window is open.
-    if total > prev
-        && !WINDOW_VISIBLE.load(Ordering::SeqCst)
-        && EXTRA_WINDOWS.load(Ordering::SeqCst) == 0
-    {
+    if should_notify(
+        total,
+        prev,
+        WINDOW_VISIBLE.load(Ordering::SeqCst),
+        EXTRA_WINDOWS.load(Ordering::SeqCst),
+    ) {
         let _ = app
             .notification()
             .builder()
@@ -323,8 +289,8 @@ fn open_new_window(app: &AppHandle) {
 
 fn open_chat_window(app: &AppHandle, url: tauri::Url) {
     let id = NEXT_WINDOW_ID.fetch_add(1, Ordering::SeqCst);
-    let label = format!("chat-{id}");
-    let window = chat_window_builder(app, &label, format!("실장님 {id}"), url, true).build();
+    let label = window_label(id);
+    let window = chat_window_builder(app, &label, window_title(id), url, true).build();
     if let Ok(window) = window {
         EXTRA_WINDOWS.fetch_add(1, Ordering::SeqCst);
         let _ = window.set_focus();
@@ -340,7 +306,7 @@ fn open_chat_window(app: &AppHandle, url: tauri::Url) {
                         Err(_) => return,
                     };
                     map.remove(&label);
-                    map.values().copied().max().unwrap_or(0)
+                    badge_total(map.values())
                 };
                 UNREAD.store(total, Ordering::SeqCst);
                 update_tray(&app, total);
