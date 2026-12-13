@@ -1,5 +1,19 @@
 # 변경 내역 / Changelog
 
+## v0.1.3 (2026-12-13)
+
+- 외부 링크가 여전히 안 열리던 문제 수정. opener 플러그인이 기본으로
+  주입하는 링크 클릭 스크립트가 `target="_blank"` 클릭을 가로채고
+  권한 없는 IPC 호출로 넘겨 클릭이 조용히 사라지고 있었음.
+  주입 스크립트를 끄고, 네이티브 새 창/이동 요청을 Rust 핸들러가
+  받아 기본 브라우저로 열도록 함. 원격 페이지에 IPC 권한은 주지 않음
+- External links really open in the default browser now. The opener
+  plugin's injected click handler was cancelling `target="_blank"`
+  clicks and calling an IPC command the remote page has no capability
+  for, so clicks silently did nothing. The injected handler is now
+  disabled; native new-window/navigation requests are routed by the
+  Rust handlers instead. No IPC grant is given to the remote page.
+
 ## v0.1.2 (2026-12-13)
 
 - 창 왼쪽 하단에 작은 버전 표시 추가 (예: `v0.1.2`).

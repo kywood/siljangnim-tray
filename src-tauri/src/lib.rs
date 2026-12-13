@@ -208,7 +208,13 @@ fn show_window(app: &AppHandle) {
 }
 
 fn open_external(app: &AppHandle, url: &tauri::Url) {
-    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+    // Rust-side opener calls need no capability/scope grant (only the
+    // plugin's IPC commands enforce scope). Log failures instead of
+    // swallowing them, so a broken default-browser association is
+    // diagnosable from the console.
+    if let Err(err) = app.opener().open_url(url.as_str(), None::<&str>) {
+        eprintln!("실장님: 외부 링크 열기 실패 ({url}): {err}");
+    }
 }
 
 /// Navigation policy for every chat window: Muse and sign-in pages load
@@ -359,7 +365,20 @@ fn open_chat_window(app: &AppHandle, url: tauri::Url) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_opener::init())
+        // The opener plugin injects a JS click handler by default that
+        // cancels every `target="_blank"` (or Ctrl/Shift) link click and
+        // calls `plugin:opener|open_url` over IPC. The remote Muse page
+        // has no opener capability (deliberately: it must not get IPC
+        // access), so that call is denied and the click silently does
+        // nothing — `on_new_window` never even fires. Turning the
+        // injected handler off lets WebView2 raise the native
+        // new-window/navigation requests our Rust handlers route to the
+        // default browser. Rust-side `open_url` needs no grant.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .setup(|app| {
             let handle = app.handle().clone();
 
